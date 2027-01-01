@@ -59,4 +59,10 @@ tiap environment butuh tuning hyperparameter terpisah.
 
 ## (e) Big Picture — Refleksi
 
-*(Belum diisi)*
+Menurutku world model **cukup kira-kira benar**, yang penting akibat dari sebuah
+aksi bisa ditebak. Agent memakai world model untuk memilih aksi, jadi yang
+dibutuhkan adalah tahu aksi mana yang hasilnya lebih baik, bukan menghitung
+fisikanya sampai persis.
+
+Batasnya ada di prediksi jangka panjang, karena kesalahan kecil menumpuk di tiap
+langkah. Jadi prediksinya perlu sering dicocokkan lagi dengan kondisi nyata.

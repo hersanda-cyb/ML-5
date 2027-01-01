@@ -78,4 +78,7 @@ harus berkompromi dengan model yang lebih kecil/terkuantisasi.
 
 ## (e) Refleksi Pribadi
 
-*(Belum diisi)*
+Aku pilih **NeMo Guardrails**. Minatku di cybersecurity, dan dari pengalaman
+bikin bot WA dan Telegram, yang paling rawan justru keamanannya. Makin banyak
+bisnis memakai agent AI, makin besar kebutuhan akan lapisan pengaman. Guardrails
+juga bagian yang paling lemah di kemampuanku sekarang, jadi ini yang mau kukejar.

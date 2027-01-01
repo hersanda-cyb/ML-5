@@ -81,7 +81,12 @@ terlanjur mengambil aksi berisiko di dunia nyata.
 
 ## (d) Refleksi — Aplikasi Near-Term RL + Agentic AI
 
-*(Belum diisi)*
+Menurutku paling cocok buat **automasi bisnis lewat WA atau Telegram**, karena
+cepat diadopsi UMKM. Agent LLM memahami pesan pelanggan, sedangkan RL belajar
+memilih tindak lanjut yang paling membantu.
+
+Hambatan terbesarnya **keamanan**, karena bot yang gampang disalahgunakan bisa
+membocorkan data pelanggan.
 
 ---
 
