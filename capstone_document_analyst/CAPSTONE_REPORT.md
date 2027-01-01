@@ -227,8 +227,18 @@ above describe the original system only.
 known source documents: semantic search (M3), keyword overlap, and no retrieval
 (all documents sent in full). It reports whether the top passage comes from the
 right document, the share of relevant passages, and the context length sent to
-the LLM. Results are written to `ablation_results.json`. This measures retrieval
-only; its effect on the final LLM answer was not measured.
+the LLM. Results are written to `ablation_results.json`.
+
+| Context selection | Top passage from right document | Relevant passages | Mean context length |
+|---|---|---|---|
+| Semantic (M3) | **8/9** | **70.4%** | 837 characters |
+| Keyword overlap | 6/9 | 51.9% | 874 characters |
+| No retrieval (all documents) | n/a | 33.3% | 4,023 characters |
+
+Semantic search sends almost five times less text than sending every document,
+and more of that text is relevant. It also beats keyword overlap, but with nine
+questions and three documents the 8-to-6 gap is only indicative. This measures
+retrieval only; its effect on the final LLM answer was not measured.
 
 ## 7. Discussion
 

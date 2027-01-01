@@ -1,0 +1,17 @@
+{
+  "semantik": {
+    "dokumen_teratas_benar": "8/9",
+    "potongan_relevan_persen": 70.4,
+    "rata_karakter_konteks": 837
+  },
+  "kata kunci": {
+    "dokumen_teratas_benar": "6/9",
+    "potongan_relevan_persen": 51.9,
+    "rata_karakter_konteks": 874
+  },
+  "tanpa M3": {
+    "dokumen_teratas_benar": null,
+    "potongan_relevan_persen": 33.3,
+    "rata_karakter_konteks": 4023
+  }
+}

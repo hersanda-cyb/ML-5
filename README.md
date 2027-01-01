@@ -22,7 +22,7 @@ Enam lab dan satu capstone tentang AI yang **bertindak**: agent yang belajar dar
 | 5.4 | PPO dengan TorchRL | Dari 8,9 menjadi **500 langkah** per episode |
 | 5.5 | Workflow n8n: ringkasan, sentimen, loop | Kedua alur berjalan dengan server LLM tiruan |
 | 5.6 | Drone melayang di simulator PyBullet | Terbang 8 detik penuh, tapi naik-turun di 1,1 sampai 1,36 m (target 1 m) |
-| Capstone | Agent analis dokumen | 3 dari 4 tugas berhasil (model LLM lama) |
+| Capstone | Agent analis dokumen | Pencarian semantik menemukan dokumen yang benar di **8 dari 9** pertanyaan (kata kunci 6 dari 9). Agent: 3 dari 4 tugas berhasil (model LLM lama) |
 
 <p>
   <img src="lab5_1_classic_control/dqn_vs_ppo.png" width="49%">

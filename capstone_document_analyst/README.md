@@ -140,3 +140,14 @@ sama. Yang masih bisa dicoba: model lebih besar, atau menambah contoh few-shot d
 pengiriman semua dokumen utuh pada 9 pertanyaan. Ukurannya: dokumen teratas
 benar atau tidak, persentase potongan yang relevan, dan panjang konteks yang
 dikirim ke LLM. Hasil tersimpan di `ablation_results.json`.
+
+| Cara mengambil konteks | Dokumen teratas benar | Potongan relevan | Rata-rata konteks |
+|---|---|---|---|
+| Semantik (M3) | **8/9** | **70,4%** | 837 karakter |
+| Kata kunci | 6/9 | 51,9% | 874 karakter |
+| Semua dokumen | tidak berlaku | 33,3% | 4.023 karakter |
+
+Pencarian semantik mengirim konteks hampir 5 kali lebih pendek daripada
+mengirim semua dokumen, dengan isi yang lebih relevan. Ujinya kecil (9
+pertanyaan, 3 dokumen), jadi selisih 8 banding 6 baru petunjuk awal. Pengaruhnya
+ke jawaban akhir LLM belum diukur.
