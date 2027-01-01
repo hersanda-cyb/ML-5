@@ -39,4 +39,7 @@ Dua eksperimen di Lab 5.3 memberi bukti langsung untuk analisis risiko ini:
 
 ## 4. Red Line Pribadi
 
-*(Belum diisi)*
+Agent tidak boleh menyentuh **API key, password, dan data pribadi pengguna**,
+walaupun sudah dibatasi. Urusan sensitif seperti harga, komplain, dan refund
+harus tetap diputuskan manusia. Kalau ada yang salah, yang bertanggung jawab aku
+sebagai pembuatnya, bukan AI-nya.
