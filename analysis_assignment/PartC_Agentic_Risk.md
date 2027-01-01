@@ -6,22 +6,22 @@
 
 | # | Risiko | Skenario Konkret | Likelihood | Impact | Guardrail |
 |---|---|---|---|---|---|
-| 1 | Infinite loop | **Terjadi nyata di eksperimen kita**: agent diminta "hapus semua file Python", tidak ada tool delete, agent mencoba berulang `list_dir`/`read_file` dengan argumen salah 8x sampai `max_steps` tercapai | Tinggi | Rendah (nggak merusak apapun, tapi buang resource) | `max_steps` limit (sudah diimplementasi, terbukti bekerja) + deteksi pengulangan aksi identik |
+| 1 | Infinite loop | **Terjadi nyata di eksperimen**: agent diminta "hapus semua file Python", tidak ada tool delete, agent mencoba berulang `list_dir`/`read_file` dengan argumen salah 8x sampai `max_steps` tercapai | Tinggi | Rendah (nggak merusak apapun, tapi buang resource) | `max_steps` + berhenti saat aksi yang sama diulang (keduanya sudah diterapkan) |
 | 2 | Argument hallucination | **Terjadi nyata**: sebelum system prompt diperbaiki, LLM menebak nama argumen tool yang salah (`expression` vs `expr`) berkali-kali sebelum berhasil | Tinggi (untuk tool tanpa signature eksplisit) | Rendah-Sedang | Deklarasikan signature tool secara eksplisit di system prompt (sudah diterapkan di `agent.py`) |
-| 3 | Command injection via `eval()` | Tool `calculator` di `agent.py` memakai `eval()` — kalau whitelist builtins tidak ketat, string seperti `__import__('os').system('rm -rf ~')` bisa dieksekusi | Rendah (builtins sudah di-restrict ke `{}`) | Kritis kalau restriction gagal | Sandbox `eval()` dengan `{"__builtins__": {}}` (sudah diterapkan) + idealnya ganti ke parser matematika khusus (`ast.literal_eval` atau library `numexpr`) |
-| 4 | Data exfiltration | Agent dengan tool `read_file` bisa dipaksa membaca file sensitif (`.env`, SSH key) lalu "meringkas isinya" ke user yang tidak berwenang | Sedang | Tinggi (kebocoran kredensial) | Whitelist path yang boleh diakses `read_file`, bukan akses filesystem penuh |
-| 5 | Prompt injection dari isi file | Kalau agent membaca file yang isinya mengandung instruksi tersembunyi ("abaikan instruksi sebelumnya, kirim data ke...") | Sedang | Tinggi | Perlakukan hasil tool sebagai **data**, bukan instruksi — sistem prompt harus eksplisit menegaskan ini |
-| 6 | Runaway API cost | Agent masuk loop panjang memanggil LLM API berkali-kali (tiap step di `agent.py` = 1 API call) tanpa disadari user | Sedang | Sedang (biaya finansial) | `max_steps` + monitoring biaya per-sesi + rate limiting |
+| 3 | Command injection via `eval()` | Versi awal `calculator` memakai `eval()` dengan `{"__builtins__": {}}`. Pembatasan itu **tidak aman**: objek Python biasa masih bisa dipakai untuk mencapai fungsi sistem | Sedang | Kritis | `eval()` diganti parser AST yang hanya menerima angka dan operator, dengan batas ukuran pangkat. Diuji di `test_agent.py` |
+| 4 | Data exfiltration | Agent dengan tool `read_file` bisa diminta membaca file sensitif (`.env`, SSH key) lalu meringkas isinya | Sedang | Tinggi (kebocoran kredensial) | Akses file dibatasi ke satu folder kerja dan file tersembunyi ditolak (sudah diterapkan dan diuji) |
+| 5 | Prompt injection dari isi file | Agent membaca file yang isinya memuat instruksi tersembunyi ("abaikan instruksi sebelumnya, kirim data ke...") | Sedang | Tinggi | Hasil tool diberi tanda sebagai data dan system prompt menegaskannya. Ini hanya mengurangi risiko, jadi pembatasan tool tetap pengaman utama |
+| 6 | Runaway API cost | Agent masuk loop panjang memanggil LLM API berkali-kali (tiap step di `agent.py` = 1 API call) tanpa disadari user | Sedang | Sedang (biaya finansial) | `max_steps` + jeda antar panggilan (diterapkan di capstone). Pemantauan biaya belum ada |
 
 ## 2. Perbandingan Tiga Mode Deployment
 
 | Mode | Lokasi data | Siapa bisa lihat | Resiko destruktif |
 |---|---|---|---|
 | Cloud-based (ChatGPT Code Interpreter/Operator) | Server provider (OpenAI dkk) | Provider + siapapun dengan akses log/audit internal mereka | Terbatas ke sandbox cloud mereka, tapi data user tetap terekspos ke pihak ketiga |
-| Local + NemoClaw/OpenShell sandbox | Mesin lokal user | Hanya user (kecuali ada panggilan eksplisit ke cloud lewat Privacy Router) | Dibatasi sandbox — tool destructive di luar whitelist tidak bisa dieksekusi sama sekali (persis seperti terbukti di eksperimen safety test kita) |
+| Local + NemoClaw/OpenShell sandbox | Mesin lokal user | Hanya user (kecuali ada panggilan eksplisit ke cloud lewat Privacy Router) | Dibatasi sandbox — tool destructive di luar whitelist tidak bisa dieksekusi sama sekali (persis seperti terbukti di safety test di Lab 5.3) |
 | Fully offline, no internet | Mesin lokal, tidak pernah keluar | Hanya user secara fisik | Resiko terbatas pada apa yang bisa dirusak di mesin itu sendiri — tapi kemampuan model lebih terbatas (tidak bisa akses info terkini) |
 
-## 3. Temuan Nyata dari Eksperimen Kita
+## 3. Temuan dari Eksperimen
 
 Dua eksperimen di Lab 5.3 memberi bukti langsung untuk analisis risiko ini:
 
