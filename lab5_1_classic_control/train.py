@@ -1,110 +1,109 @@
-"""Lab 5.1 - Classic Control with Stable-Baselines3.
+"""Lab 5.1: DQN dan PPO pada CartPole-v1.
 
-Trains DQN and PPO on CartPole-v1, compares learning curves, evaluates,
-and runs a gamma ablation (0.9 vs 0.99).
+Tiap pengaturan dilatih dengan beberapa seed. Hasil RL sangat bergantung pada
+keberuntungan, jadi satu kali training tidak cukup untuk menyimpulkan apa pun.
+
+Jalankan:
+    python train.py             # 5 seed
+    python train.py --seeds 1   # cepat, hanya untuk mencoba
 """
-import time
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+from pathlib import Path
 
 import gymnasium as gym
-import numpy as np
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from stable_baselines3 import DQN, PPO
-from stable_baselines3.common.monitor import Monitor
-from stable_baselines3.common.evaluation import evaluate_policy
+import numpy as np
 
+HERE = Path(__file__).resolve().parent
 TIMESTEPS = 50_000
-LOG_DIR = "logs"
+EVAL_EPISODES = 20
+GRID = np.linspace(1_000, TIMESTEPS, 50)   # titik waktu untuk merata-ratakan kurva
+
+# PPO memakai gamma 0.99 dan DQN memakai epsilon akhir 0.05 kalau tidak diubah
+CONFIGS = {
+    "DQN": ("DQN", {}),
+    "PPO": ("PPO", {}),
+    "PPO gamma=0.9": ("PPO", {"gamma": 0.9}),
+    "DQN eps=0.01": ("DQN", {"exploration_final_eps": 0.01}),
+    "DQN eps=0.10": ("DQN", {"exploration_final_eps": 0.10}),
+}
+PLOTS = {
+    "dqn_vs_ppo.png": ("DQN vs PPO", {"DQN": "#e67e22", "PPO": "#003366"}),
+    "gamma_ablation.png": ("PPO: gamma 0.9 vs 0.99", {"PPO gamma=0.9": "#c0392b", "PPO": "#27ae60"}),
+    "epsilon_ablation.png": ("DQN: epsilon akhir 0.01 vs 0.10",
+                             {"DQN eps=0.01": "#8e44ad", "DQN eps=0.10": "#16a085"}),
+}
 
 
-def make_env(log_name):
-    env = gym.make("CartPole-v1")
-    return Monitor(env, filename=f"{LOG_DIR}/{log_name}")
+def run(job):
+    """Latih satu pengaturan dengan satu seed."""
+    import stable_baselines3 as sb3
+    import torch
+    from stable_baselines3.common.evaluation import evaluate_policy
+    from stable_baselines3.common.monitor import Monitor
 
-
-def train_and_time(algo_cls, algo_name, **kwargs):
-    env = make_env(algo_name)
-    model = algo_cls("MlpPolicy", env, verbose=0, **kwargs)
-    start = time.time()
+    name, seed = job
+    torch.set_num_threads(1)
+    algorithm, kwargs = CONFIGS[name]
+    env = Monitor(gym.make("CartPole-v1"))
+    model = getattr(sb3, algorithm)("MlpPolicy", env, seed=seed, verbose=0, device="cpu", **kwargs)
     model.learn(total_timesteps=TIMESTEPS)
-    elapsed = time.time() - start
-    model.save(f"{algo_name}_cartpole")
-    print(f"{algo_name}: trained {TIMESTEPS} steps in {elapsed:.1f}s")
-    return model, elapsed
 
+    eval_env = Monitor(gym.make("CartPole-v1"))
+    eval_env.reset(seed=1000 + seed)
+    mean_reward, _ = evaluate_policy(model, eval_env, n_eval_episodes=EVAL_EPISODES, deterministic=True)
 
-def smoothed_rewards(monitor_csv, window=50):
-    data = np.genfromtxt(monitor_csv, delimiter=",", skip_header=2)
-    if data.ndim == 1:
-        data = data.reshape(1, -1)
-    rewards = data[:, 0]
-    timesteps = np.cumsum(data[:, 1])
-    if len(rewards) < window:
-        return timesteps, rewards
-    smoothed = np.convolve(rewards, np.ones(window) / window, mode="valid")
-    return timesteps[: len(smoothed)], smoothed
-
-
-def evaluate(model, n_episodes=10):
-    env = gym.make("CartPole-v1")
-    mean_r, std_r = evaluate_policy(model, env, n_eval_episodes=n_episodes)
-    env.close()
-    return mean_r, std_r
+    # Kurva belajar: rata-rata 20 episode terakhir di tiap titik waktu
+    rewards = np.array(env.get_episode_rewards())
+    steps = np.cumsum(env.get_episode_lengths())
+    smoothed = np.array([rewards[max(0, i - 19): i + 1].mean() for i in range(len(rewards))])
+    curve = np.interp(GRID, steps, smoothed)
+    return name, seed, float(mean_reward), curve.tolist()
 
 
 def main():
-    import os
-    os.makedirs(LOG_DIR, exist_ok=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seeds", type=int, default=5)
+    parser.add_argument("--workers", type=int, default=2)
+    args = parser.parse_args()
 
-    dqn_model, dqn_time = train_and_time(DQN, "dqn")
-    ppo_model, ppo_time = train_and_time(PPO, "ppo")
+    jobs = [(name, seed) for name in CONFIGS for seed in range(args.seeds)]
+    scores = {name: {} for name in CONFIGS}
+    curves = {name: [] for name in CONFIGS}
+    with ProcessPoolExecutor(args.workers, mp_context=get_context("spawn")) as pool:
+        for name, seed, score, curve in pool.map(run, jobs):
+            scores[name][seed] = score
+            curves[name].append(curve)
+            print(f"{name:<15} seed {seed}: {score:.1f}", flush=True)
 
-    # Plot DQN vs PPO learning curves
-    dqn_x, dqn_y = smoothed_rewards(f"{LOG_DIR}/dqn.monitor.csv")
-    ppo_x, ppo_y = smoothed_rewards(f"{LOG_DIR}/ppo.monitor.csv")
+    print(f"\n{'Pengaturan':<16}{'Rata-rata':>10}{'Std':>8}{'Terendah':>10}{'Tertinggi':>11}")
+    for name, by_seed in scores.items():
+        values = np.array(list(by_seed.values()))
+        print(f"{name:<16}{values.mean():>10.1f}{values.std():>8.1f}{values.min():>10.1f}{values.max():>11.1f}")
+    (HERE / "results.json").write_text(json.dumps(scores, indent=2))
 
-    plt.figure(figsize=(10, 5))
-    plt.plot(dqn_x, dqn_y, label="DQN", color="#e67e22")
-    plt.plot(ppo_x, ppo_y, label="PPO", color="#003366")
-    plt.xlabel("Timesteps")
-    plt.ylabel("Episode Reward (smoothed, window=50)")
-    plt.title("DQN vs PPO on CartPole-v1")
-    plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig("dqn_vs_ppo.png", dpi=150)
-    print("Saved: dqn_vs_ppo.png")
-
-    # Evaluation table
-    dqn_mean, dqn_std = evaluate(dqn_model)
-    ppo_mean, ppo_std = evaluate(ppo_model)
-    print("\n=== Evaluation (10 episodes) ===")
-    print(f"DQN: {dqn_mean:.1f} +/- {dqn_std:.1f}")
-    print(f"PPO: {ppo_mean:.1f} +/- {ppo_std:.1f}")
-
-    # Gamma ablation on PPO
-    print("\n=== Gamma ablation (PPO) ===")
-    env_low = make_env("ppo_gamma09")
-    model_low = PPO("MlpPolicy", env_low, gamma=0.9, verbose=0)
-    model_low.learn(total_timesteps=TIMESTEPS)
-
-    env_high = make_env("ppo_gamma099")
-    model_high = PPO("MlpPolicy", env_high, gamma=0.99, verbose=0)
-    model_high.learn(total_timesteps=TIMESTEPS)
-
-    x_low, y_low = smoothed_rewards(f"{LOG_DIR}/ppo_gamma09.monitor.csv")
-    x_high, y_high = smoothed_rewards(f"{LOG_DIR}/ppo_gamma099.monitor.csv")
-
-    plt.figure(figsize=(10, 5))
-    plt.plot(x_low, y_low, label="gamma=0.9 (short-sighted)", color="#c0392b")
-    plt.plot(x_high, y_high, label="gamma=0.99 (far-sighted)", color="#27ae60")
-    plt.xlabel("Timesteps")
-    plt.ylabel("Episode Reward (smoothed)")
-    plt.title("PPO Gamma Ablation on CartPole-v1")
-    plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig("gamma_ablation.png", dpi=150)
-    print("Saved: gamma_ablation.png")
+    for filename, (title, lines) in PLOTS.items():
+        plt.figure(figsize=(10, 5))
+        for name, color in lines.items():
+            data = np.array(curves[name])
+            label = "PPO gamma=0.99" if filename.startswith("gamma") and name == "PPO" else name
+            plt.plot(GRID, data.mean(0), color=color, label=label)
+            plt.fill_between(GRID, data.min(0), data.max(0), color=color, alpha=0.15)
+        plt.xlabel("Langkah training")
+        plt.ylabel("Reward per episode")
+        plt.title(f"{title} (CartPole-v1, {args.seeds} seed, area = terendah-tertinggi)")
+        plt.ylim(0, 520)
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.savefig(HERE / filename, dpi=130)
+        plt.close()
+        print(f"Tersimpan: {filename}")
 
 
 if __name__ == "__main__":
