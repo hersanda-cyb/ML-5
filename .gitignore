@@ -1,16 +1,21 @@
-n8n_install/
-mamba_env/
-.mamba/
+# Lingkungan Python dan alat
 venv/
-Mamba_env/
-env_ml5/
 .venv/
+env_ml5/
+mamba_env/
+Mamba_env/
+.mamba/
+n8n_install/
 __pycache__/
-*.pth
-*.pt
-*.tar.gz
-*.zip
-*.png
-data/
-outputs/
 .DS_Store
+.claude/
+
+# Model hasil training (dibuat ulang oleh script)
+*.zip
+*.pt
+*.pth
+
+# Rahasia dan log
+.env
+*.log
+*.pid

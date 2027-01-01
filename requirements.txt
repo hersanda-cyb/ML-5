@@ -1,4 +1,15 @@
-stable-baselines3[extra]
-gymnasium
-matplotlib
 numpy
+matplotlib
+gymnasium
+stable-baselines3
+
+# Lab 5.4
+torchrl
+tensordict
+
+# Capstone
+torchvision
+pillow
+sentence-transformers
+
+# Lab 5.6 dipasang terpisah, lihat README
