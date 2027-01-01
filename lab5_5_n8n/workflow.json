@@ -1,11 +1,12 @@
 {
-  "name": "My workflow",
+  "name": "Lab 5.5 - Ringkasan dan sentimen",
   "nodes": [
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "695b4398-36f8-4b66-8e56-e84e33aa3449",
-        "options": {}
+        "options": {},
+        "responseMode": "lastNode"
       },
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
@@ -25,10 +26,6 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "Bearer GANTI_DENGAN_KEY_KAMU"
-            },
-            {
               "name": "Content-Type",
               "value": "application/json"
             }
@@ -36,8 +33,10 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\"model\": \"llama-3.1-8b-instant\", \"messages\": [{\"role\": \"user\", \"content\": \"Summarize: {{ $json.body.text }}\"}]}\n",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ model: \"openai/gpt-oss-20b\", messages: [{ role: \"user\", content: \"Summarize the text below in one sentence. Then, on a new line, write SENTIMENT: followed by positive, neutral, or negative.\\n\\n\" + $json.body.text }] }) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
@@ -46,7 +45,7 @@
         16
       ],
       "id": "03d8a01e-107f-4730-b2dc-e281fbcfb568",
-      "name": "HTTP Request"
+      "name": "Groq: ringkas dan nilai sentimen"
     },
     {
       "parameters": {
@@ -69,7 +68,7 @@
         16
       ],
       "id": "65319837-c828-46ae-8db0-4e3295a852f1",
-      "name": "Edit Fields"
+      "name": "Ambil ringkasan"
     },
     {
       "parameters": {
@@ -83,11 +82,12 @@
           "conditions": [
             {
               "id": "71fc88bd-f15b-4014-9e79-b5e32ac9105b",
-              "leftValue": "={{ $json.summary_result }}",
-              "rightValue": "negative",
+              "leftValue": "={{ /sentiment\\W*negative/i.test($json.summary_result) }}",
+              "rightValue": "",
               "operator": {
-                "type": "string",
-                "operation": "contains"
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
               }
             }
           ],
@@ -102,7 +102,7 @@
         16
       ],
       "id": "6423a72a-e12c-4ecd-995c-a08d37aedf4e",
-      "name": "If"
+      "name": "Sentimen negatif?"
     },
     {
       "parameters": {
@@ -116,7 +116,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -125,7 +126,7 @@
         -80
       ],
       "id": "277403f0-e6d5-43a6-9c93-3be3cc14f6cd",
-      "name": "Edit Fields1"
+      "name": "Perlu dicek manusia"
     },
     {
       "parameters": {
@@ -139,7 +140,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "includeOtherFields": true
       },
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -148,7 +150,7 @@
         112
       ],
       "id": "b27c75fa-292e-4a5c-bde9-edb0d06ecbb1",
-      "name": "Edit Fields2"
+      "name": "Diproses otomatis"
     },
     {
       "parameters": {},
@@ -182,7 +184,7 @@
         16
       ],
       "id": "9e159c34-5e08-4bc3-a0b1-bd5e3f54d4d0",
-      "name": "Edit Fields3"
+      "name": "5 teks contoh"
     },
     {
       "parameters": {
@@ -195,7 +197,7 @@
         16
       ],
       "id": "4a509527-017a-4d00-aefa-7d29f1c8cf53",
-      "name": "Loop Over Items"
+      "name": "Ulangi tiap teks"
     },
     {
       "parameters": {
@@ -218,7 +220,7 @@
         224
       ],
       "id": "b9627c7d-ab15-4605-9f1b-a921e58be674",
-      "name": "Edit Fields4"
+      "name": "Proses satu teks"
     },
     {
       "parameters": {
@@ -238,7 +240,21 @@
         -80
       ],
       "id": "739b65ba-49e0-4fd5-8b4d-d64919feb3a5",
-      "name": "Aggregate"
+      "name": "Gabungkan hasil"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        156
+      ],
+      "id": "5b0f6a52-3c1e-4d55-9a77-2f3f0c7f5a11",
+      "name": "Pecah per teks"
     }
   ],
   "pinData": {},
@@ -247,47 +263,47 @@
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Groq: ringkas dan nilai sentimen",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "HTTP Request": {
+    "Groq: ringkas dan nilai sentimen": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Ambil ringkasan",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Ambil ringkasan": {
       "main": [
         [
           {
-            "node": "If",
+            "node": "Sentimen negatif?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "If": {
+    "Sentimen negatif?": {
       "main": [
         [
           {
-            "node": "Edit Fields1",
+            "node": "Perlu dicek manusia",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Edit Fields2",
+            "node": "Diproses otomatis",
             "type": "main",
             "index": 0
           }
@@ -298,47 +314,58 @@
       "main": [
         [
           {
-            "node": "Edit Fields3",
+            "node": "5 teks contoh",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields3": {
+    "5 teks contoh": {
       "main": [
         [
           {
-            "node": "Loop Over Items",
+            "node": "Pecah per teks",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Loop Over Items": {
+    "Ulangi tiap teks": {
       "main": [
         [
           {
-            "node": "Aggregate",
+            "node": "Gabungkan hasil",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Edit Fields4",
+            "node": "Proses satu teks",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields4": {
+    "Proses satu teks": {
       "main": [
         [
           {
-            "node": "Loop Over Items",
+            "node": "Ulangi tiap teks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pecah per teks": {
+      "main": [
+        [
+          {
+            "node": "Ulangi tiap teks",
             "type": "main",
             "index": 0
           }
@@ -352,9 +379,6 @@
     "binaryMode": "separate"
   },
   "versionId": "4d5cdd7b-5310-4316-a299-941ea28a708c",
-  "meta": {
-    "instanceId": "423f2be754b56820905d3af0ee49bda577914d2d8c2d863ee7a34b4f05a8b763"
-  },
   "nodeGroups": [],
   "id": "fPft2lEESEk1YVJ3",
   "tags": []

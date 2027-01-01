@@ -1,55 +1,56 @@
-# Lab 5.5 — n8n Visual Agent Workflow
+# Lab 5.5: Workflow agent visual dengan n8n
 
-n8n adalah tool **no-code**, jadi bagian utamanya (drag-and-drop workflow)
-memang harus dikerjakan manual di browser — tidak bisa diotomasi lewat
-command line. Bagian ini kasih panduan langkah demi langkah.
+`workflow.json` berisi dua alur yang siap diimpor.
+
+```mermaid
+flowchart LR
+    A[Webhook] --> B[Groq: ringkas dan nilai sentimen] --> C[Ambil ringkasan] --> D{Sentimen negatif?}
+    D -- ya --> E[Perlu dicek manusia]
+    D -- tidak --> F[Diproses otomatis]
+```
+
+```mermaid
+flowchart LR
+    G[Tombol Execute] --> H[5 teks contoh] --> I[Pecah per teks] --> J[Ulangi tiap teks]
+    J --> K[Proses satu teks] --> J
+    J -- selesai --> L[Gabungkan hasil]
+```
 
 ## 1. Jalankan n8n
 
 ```bash
-cd "/Users/alvin/Documents/modul 5"
 npx n8n
 ```
 
-Tunggu sampai muncul pesan seperti:
+Buka http://localhost:5678 lalu buat akun lokal saat diminta. Workflow ini butuh n8n versi 2.
+
+## 2. Impor workflow
+
+Buat workflow baru, buka menu tiga titik di kanan atas, pilih **Import from File**, lalu pilih `workflow.json`.
+
+## 3. Pasang API key sebagai credential
+
+Key **jangan** ditulis di kolom header, karena ikut tersimpan saat workflow diekspor.
+
+1. Buka node **Groq: ringkas dan nilai sentimen**.
+2. Di bagian **Header Auth**, pilih **Create new credential**.
+3. Isi Name dengan `Authorization` dan Value dengan `Bearer` diikuti spasi dan key dari https://console.groq.com/keys.
+
+File hasil ekspor hanya memuat nama credential, bukan isi key.
+
+## 4. Aktifkan dan coba
+
+Aktifkan (Publish) workflow, lalu dari folder ini:
+
+```bash
+python jalankan_n8n.py
+python jalankan_n8n.py --text "Saya senang, semuanya lancar."
 ```
-Editor is now accessible via:
-http://localhost:5678
-```
 
-Buka http://localhost:5678 di browser, buat akun lokal (owner account) saat
-diminta pertama kali.
+Balasan berisi `summary_result` dan `status`. Teks bernada negatif mendapat status `FLAGGED FOR HUMAN REVIEW`.
 
-## 2. Build workflow sesuai instruksi modul
+Untuk alur kedua, klik **Execute workflow** di editor dan lihat hasil node **Gabungkan hasil**.
 
-### a) Webhook trigger → LLM node → Email/Slack node
-1. Klik **"+"** untuk node baru → cari **"Webhook"** → pilih HTTP Method `POST`
-2. Tambah node baru → cari **"OpenAI"** atau **"HTTP Request"** (kalau mau
-   pakai Groq, pakai HTTP Request ke `https://api.groq.com/openai/v1/chat/completions`
-   dengan header Authorization `Bearer <GROQ_API_KEY>`)
-3. Prompt-nya: `"Summarize this text: {{ $json.body.text }}"`
-4. Tambah node **"Send Email"** atau **"Slack"** di ujung, isi hasil ringkasan LLM
+## Status pengujian
 
-### b) Condition node (sentiment routing)
-1. Setelah node LLM, tambah node **"IF"**
-2. Kondisi: cek apakah output LLM mengandung kata "negative"
-3. Branch **true** → node "flag for human review" (bisa pakai Set node / Email ke diri sendiri)
-4. Branch **false** → lanjut ke flow normal
-
-### c) Loop 5 input
-1. Tambah node **"Split In Batches"** (atau **"Loop Over Items"**) sebelum node LLM
-2. Masukkan array 5 teks contoh sebagai input awal (pakai node "Edit Fields"
-   berisi array, atau "Code" node dengan `return [{text:"..."},{text:"..."},...]`)
-3. Hasil tiap iterasi diakumulasi dengan node "Aggregate"
-
-## 3. Export workflow
-
-Setelah workflow selesai dibuat: klik menu (⋮) di kanan atas canvas →
-**"Download"** → simpan sebagai `workflow.json` di folder ini
-(`lab5_5_n8n/workflow.json`).
-
-## 4. Refleksi (isi sendiri di laporan)
-
-- Kelebihan visual builder vs kode manual?
-- Keterbatasannya?
-- Di titik mana kamu akan pindah ke Python murni?
+Kedua alur sudah dijalankan di n8n 2.10 memakai server tiruan pengganti Groq: pengiriman teks, percabangan sentimen, dan perulangan lima teks berjalan benar. Kualitas ringkasan dari model Groq asli belum diuji dengan versi workflow ini.

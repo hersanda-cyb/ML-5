@@ -1,34 +1,43 @@
-import requests
+"""Lab 5.5: mengirim teks ke webhook n8n lalu menampilkan balasannya.
+
+Jalankan (workflow harus aktif di n8n):
+    python jalankan_n8n.py
+    python jalankan_n8n.py --text "Pelayanannya lambat dan mengecewakan."
+    python jalankan_n8n.py --test     # kalau memakai tombol "Listen for test event"
+"""
+import argparse
 import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+WORKFLOW = Path(__file__).resolve().parent / "workflow.json"
+
+
+def webhook_path():
+    """Ambil ID webhook langsung dari file workflow supaya tidak perlu disalin manual."""
+    nodes = json.loads(WORKFLOW.read_text(encoding="utf-8"))["nodes"]
+    return next(n["parameters"]["path"] for n in nodes if n["type"].endswith(".webhook"))
+
 
 def main():
-    # 1. Ambil URL Webhook dari n8n kamu (ganti ID di bawah sesuai milikmu)
-    # Gunakan webhook-test agar jalannya terlihat live di layar n8n browser!
-    url_webhook = "http://localhost:5678/webhook-test/MASUKKAN_ID_WEBHOOK_KAMU_DISINI"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host", default="http://localhost:5678")
+    parser.add_argument("--text", default="The new update is great, but the app still crashes every morning.")
+    parser.add_argument("--test", action="store_true")
+    args = parser.parse_args()
 
-    # 2. Data payload yang dikirim untuk dianalisis oleh AI Groq di n8n
-    payload = {
-        "nama_mahasiswa": "Hersanda Alfarizi",
-        "pesan_input": "Halo AI, tolong konfirmasi bahwa integrasi Python ke n8n ini sukses!",
-        "status_sistem": "Aktif Total"
-    }
-    
-    headers = {"Content-Type": "application/json"}
-
-    print("=== LIVE DEMO LAB 5.5 - AUTOMATION WORKFLOW ===")
-    print(f"Menembak data ke Webhook n8n...")
-
+    url = f"{args.host}/{'webhook-test' if args.test else 'webhook'}/{webhook_path()}"
+    request = urllib.request.Request(url, data=json.dumps({"text": args.text}).encode(),
+                                     headers={"Content-Type": "application/json"})
     try:
-        # Mengirimkan data via POST Request
-        response = requests.post(url_webhook, data=json.dumps(payload), headers=headers)
-        
-        if response.status_code in [200, 201]:
-            print("\n[SUKSES] Data terkirim! Cek layar browser n8n sekarang, Sob!")
-            print(f"Respon n8n: {response.text}")
-        else:
-            print(f"\n[ERR] Gagal dengan status code: {response.status_code}")
-    except Exception as e:
-        print(f"\nKoneksi terputus. Pastikan n8n sudah 'npx n8n' di terminal! Error: {e}")
+        with urllib.request.urlopen(request, timeout=60) as response:
+            print(f"Berhasil ({response.status}): {response.read().decode()}")
+    except urllib.error.HTTPError as error:
+        print(f"n8n membalas {error.code}: {error.read().decode()[:300]}")
+    except urllib.error.URLError:
+        print(f"Tidak bisa terhubung ke {args.host}. Jalankan n8n dulu dengan: npx n8n")
+
 
 if __name__ == "__main__":
     main()
