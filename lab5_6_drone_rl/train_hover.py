@@ -1,110 +1,121 @@
-"""Lab 5.6 Part A - Train a hover policy with gym-pybullet-drones (CPU-friendly).
+"""Lab 5.6: melatih drone melayang di ketinggian 1 meter.
 
-Wraps HoverAviary (which uses a (1, N) multi-drone observation/action shape
-in the installed package version) into flat 1D spaces so it plugs directly
-into Stable-Baselines3's MlpPolicy.
+Memakai simulator fisika gym-pybullet-drones. Keempat motor diberi kecepatan yang
+sama (ONE_D_RPM), jadi yang dipelajari adalah mengatur ketinggian, bukan
+menyeimbangkan kemiringan.
 
-Falls back to LunarLanderContinuous-v2 if gym-pybullet-drones is not
-installed, matching the module's fallback behaviour.
+Jalankan:
+    python train_hover.py            # latih lalu uji
+    python train_hover.py --eval     # uji model yang sudah ada
+    python train_hover.py --eval --gui   # uji sambil melihat drone-nya
 """
-import numpy as np
-import matplotlib.pyplot as plt
+import argparse
+import time
+from pathlib import Path
+
 import gymnasium as gym
-from gymnasium import spaces
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
 from stable_baselines3 import PPO
+from stable_baselines3.common.env_util import make_vec_env
 
-TIMESTEPS = 80_000
+try:
+    from gym_pybullet_drones.envs import HoverAviary
+    from gym_pybullet_drones.utils.enums import ActionType, ObservationType
+except ImportError:
+    raise SystemExit("gym-pybullet-drones belum terpasang. Lihat README bagian Lab 5.6.")
+
+HERE = Path(__file__).resolve().parent
+MODEL_PATH = HERE / "hover_ppo.zip"
+TIMESTEPS = 300_000
+TARGET_HEIGHT = 1.0
+EVAL_EPISODES = 1   # posisi awal selalu sama, jadi semua percobaan hasilnya identik
 
 
-class FlattenAviary(gym.Wrapper):
-    """Flattens gym-pybullet-drones' (1, N) obs/action spaces to 1D."""
+class FlattenDrone(gym.Wrapper):
+    """Mengubah bentuk (1, N) milik simulator menjadi (N,) supaya cocok dengan MlpPolicy."""
 
     def __init__(self, env):
         super().__init__(env)
-        obs_shape = env.observation_space.shape
-        act_shape = env.action_space.shape
-        self.observation_space = spaces.Box(
-            low=env.observation_space.low.flatten(),
-            high=env.observation_space.high.flatten(),
-            dtype=np.float32,
-        )
-        self.action_space = spaces.Box(
-            low=env.action_space.low.flatten(),
-            high=env.action_space.high.flatten(),
-            dtype=np.float32,
-        )
-        self._act_shape = act_shape
+        flat = lambda box: gym.spaces.Box(box.low.flatten(), box.high.flatten(), dtype=np.float32)
+        self.observation_space = flat(env.observation_space)
+        self.action_space = flat(env.action_space)
+        self._action_shape = env.action_space.shape
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
         return obs.flatten().astype(np.float32), info
 
     def step(self, action):
-        action = np.asarray(action, dtype=np.float32).reshape(self._act_shape)
+        action = np.asarray(action, dtype=np.float32).reshape(self._action_shape)
         obs, reward, terminated, truncated, info = self.env.step(action)
-        reward = float(np.asarray(reward).flatten()[0])
-        terminated = bool(np.asarray(terminated).flatten()[0])
-        truncated = bool(np.asarray(truncated).flatten()[0])
-        return obs.flatten().astype(np.float32), reward, terminated, truncated, info
+        return obs.flatten().astype(np.float32), float(reward), bool(terminated), bool(truncated), info
 
 
-try:
-    from gym_pybullet_drones.envs import HoverAviary
-    from gym_pybullet_drones.utils.enums import DroneModel, Physics
-    base_env = HoverAviary(
-        drone_model=DroneModel.CF2X,
-        physics=Physics.PYB,
-        gui=False,
-        record=False,
-    )
-    env = FlattenAviary(base_env)
-    sim_name = "gym-pybullet-drones"
-    ALT_INDEX = 2  # x, y, z, ... in the flattened observation
-except ImportError:
-    env = gym.make("LunarLanderContinuous-v2")
-    sim_name = "LunarLanderContinuous-v2 (fallback -- install gym-pybullet-drones)"
-    ALT_INDEX = 1
-    print("WARNING: using LunarLander fallback. Install gym-pybullet-drones for real drone RL.")
+def make_env(gui=False):
+    return FlattenDrone(HoverAviary(gui=gui, obs=ObservationType.KIN, act=ActionType.ONE_D_RPM))
 
-print(f"Sim: {sim_name}")
-print(f"Obs space: {env.observation_space}")
-print(f"Act space: {env.action_space}")
 
-model = PPO("MlpPolicy", env, learning_rate=3e-4,
-            n_steps=1024, batch_size=64, n_epochs=5,
-            gamma=0.99, verbose=1)
-print(f"Training for {TIMESTEPS} timesteps...")
-model.learn(total_timesteps=TIMESTEPS)
-model.save("pybullet_hover_ppo")
-print("Saved: pybullet_hover_ppo.zip")
+def train():
+    env = make_vec_env(make_env, n_envs=4, seed=0)
+    model = PPO("MlpPolicy", env, seed=0, device="cpu", verbose=0)
+    print(f"Melatih {TIMESTEPS:,} langkah...")
+    start = time.time()
+    model.learn(TIMESTEPS)
+    model.save(MODEL_PATH)
+    env.close()
+    print(f"Selesai dalam {(time.time() - start) / 60:.1f} menit. Model: {MODEL_PATH.name}")
 
-obs, _ = env.reset(seed=42)
-rewards, altitudes = [], []
-for _ in range(500):
-    action, _ = model.predict(obs, deterministic=True)
-    obs, reward, terminated, truncated, info = env.step(action)
-    rewards.append(float(reward))
-    altitudes.append(float(obs[ALT_INDEX]))
-    if terminated or truncated:
-        obs, _ = env.reset()
-env.close()
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
-fig.suptitle(f"PPO Hover Policy Evaluation ({sim_name})")
+def evaluate(gui=False):
+    """Uji di simulator yang sama, lalu catat ketinggian drone di setiap langkah."""
+    if not MODEL_PATH.exists():
+        raise SystemExit("Model belum ada. Jalankan dulu tanpa --eval.")
+    model = PPO.load(MODEL_PATH, device="cpu")
+    env = make_env(gui)
+    frequency = env.unwrapped.CTRL_FREQ
+    flights = []
+    for episode in range(EVAL_EPISODES):
+        obs, _ = env.reset(seed=100 + episode)
+        heights, done = [obs[2]], False
+        while not done:
+            action, _ = model.predict(obs, deterministic=True)
+            obs, _, terminated, truncated, _ = env.step(action)
+            heights.append(obs[2])
+            done = terminated or truncated
+            if gui:
+                time.sleep(1 / frequency)
+        flights.append(np.array(heights))
+    env.close()
 
-w = 25
-ax1.plot(rewards, alpha=0.2, color="steelblue")
-if len(rewards) >= w:
-    ax1.plot(np.convolve(rewards, np.ones(w) / w, "valid"), color="steelblue", lw=2)
-ax1.set(title="Step Reward", xlabel="Step", ylabel="Reward")
-ax1.grid(alpha=0.3)
+    for i, heights in enumerate(flights, start=1):
+        late = heights[len(heights) // 2:]
+        print(f"Percobaan {i}: terbang {len(heights) / frequency:.1f} detik | "
+              f"tinggi rata-rata paruh kedua {late.mean():.3f} m | "
+              f"selisih dari target {np.abs(late - TARGET_HEIGHT).mean() * 100:.1f} cm")
 
-ax2.plot(altitudes, color="darkorange")
-ax2.axhline(1.0, color="green", ls="--", lw=1.5, label="Target: 1.0 m")
-ax2.set(title="Altitude During Evaluation", xlabel="Step", ylabel="z (m)")
-ax2.legend()
-ax2.grid(alpha=0.3)
+    plt.figure(figsize=(9, 4.5))
+    for heights in flights:
+        plt.plot(np.arange(len(heights)) / frequency, heights, color="darkorange", alpha=0.6)
+    plt.axhline(TARGET_HEIGHT, color="green", ls="--", label="Target 1 meter")
+    plt.xlabel("Waktu (detik)")
+    plt.ylabel("Ketinggian (meter)")
+    plt.title("Ketinggian drone saat diuji (PPO, gym-pybullet-drones)")
+    plt.ylim(0, 1.5)
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(HERE / "hover_eval.png", dpi=130)
+    print("Tersimpan: hover_eval.png")
 
-plt.tight_layout()
-plt.savefig("part_a_hover_eval.png", dpi=150)
-print("Saved: part_a_hover_eval.png")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--eval", action="store_true", help="uji saja, tanpa melatih")
+    parser.add_argument("--gui", action="store_true", help="tampilkan jendela simulator")
+    args = parser.parse_args()
+    if not args.eval:
+        train()
+    evaluate(args.gui)
