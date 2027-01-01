@@ -47,7 +47,9 @@ but a full custom application would be overkill. An agentic system is
 the natural fit.
 
 **Contributions of this project:**
-1. A working, tested pipeline integrating all five module components.
+1. A working pipeline using components from Modules 1, 3, 4 and 5, plus a
+   text-chunking step that stands in for Module 2. The CNN is demonstrated
+   separately and is not wired into the agent.
 2. Five documented software defects discovered and fixed through direct
    testing against a live LLM (Groq's `llama-3.1-8b-instant`).
 3. An honest failure-case analysis (Section 7) showing where a small
@@ -113,7 +115,7 @@ Preliminary Study assignment:
                          ▼
         ┌─────────────────────────────┐
         │ M4: RAG Generation            │  Groq LLM
-        │ (agent.py:_plain_llm_call)    │  (llama-3.1-8b-instant)
+        │ (agent.py:_plain_llm_call)    │  (openai/gpt-oss-20b)
         └──────────────┬───────────────┘
                          ▼
         ┌─────────────────────────────┐
@@ -163,10 +165,9 @@ classes well, and the small trainable head converges quickly.
 
 `retrieval.py::load_documents` reads all `.txt` files in `sample_docs/`
 and splits each into paragraph-level chunks (minimum 30 characters),
-tagging each chunk with its source filename. This is the text-domain
-analog of the region/layout detection covered in Module 2 — instead of
-bounding boxes around image regions, chunk boundaries around semantically
-coherent text blocks.
+tagging each chunk with its source filename. This is only an
+analogy to the region detection covered in Module 2: no detection model is
+used, so Module 2 is the weakest link in the integration claim.
 
 ### 5.3 Module 3 — Semantic Retrieval
 
@@ -178,14 +179,14 @@ compact Transformer encoder), then rank chunks by cosine similarity.
 planner?"* — against a 15-chunk, 3-document index returned its top-3
 results exclusively from `paper2_agentflow.txt` (similarity scores
 0.702–0.730), correctly excluding chunks from the unrelated RL paper and
-the Klarna business report. This confirms the encoder is capturing
-topical relevance, not just keyword overlap (no chunk contains the
-literal string "AgentFlow paper's planner").
+the Klarna business report. The query shares the words "AgentFlow" and "planner" with
+the target, so this single test does not separate semantic matching from
+keyword overlap; Section 6.2 compares the two directly.
 
 ### 5.4 Module 4 — Retrieval-Augmented Generation
 
 `agent.py::_plain_llm_call` and `_groq_chat` send retrieved context to
-Groq's `llama-3.1-8b-instant` model, which generates the final natural-
+an LLM on Groq (`llama-3.1-8b-instant` at the time of the experiments), which generates the final natural-
 language summary or comparison. Two tools depend on this: `summarize_
 document` (full-document summarization) and `compare_documents` (cross-
 document comparison), both grounded in the actual chunk text rather than
@@ -215,19 +216,19 @@ Four realistic user tasks were run against the live system:
 
 3 of 4 tasks (75%) produced correct, grounded final answers.
 
-### 6.2 Ablation: Effect of Semantic Retrieval on Answer Grounding
+These four runs used `llama-3.1-8b-instant`, which Groq has since retired.
+The code now defaults to `openai/gpt-oss-20b` and resolves short names such as
+"paper1"; the suite has **not** been rerun with that version, so the numbers
+above describe the original system only.
 
-As a control, `search_documents` was manually tested against a query with
-no lexical overlap with its target document ("How does AgentFlow train
-its planner?" — the word "planner" appears in the corpus, but not in this
-exact phrasing). The correct document was still ranked first by a wide
-margin (0.702–0.730 vs. lower scores for off-topic chunks), demonstrating
-that the semantic encoder — not simple keyword matching — is responsible
-for correct grounding. Without Module 3 (i.e., if `search_documents`
-returned unranked or randomly-ordered chunks), the RAG step in Module 4
-would receive irrelevant context and produce ungrounded or generic
-answers; this is precisely the mechanism by which M3 and M4 depend on
-each other in this architecture.
+### 6.2 Ablation: Semantic Retrieval
+
+`ablation.py` compares three ways of selecting context for nine questions with
+known source documents: semantic search (M3), keyword overlap, and no retrieval
+(all documents sent in full). It reports whether the top passage comes from the
+right document, the share of relevant passages, and the context length sent to
+the LLM. Results are written to `ablation_results.json`. This measures retrieval
+only; its effect on the final LLM answer was not measured.
 
 ## 7. Discussion
 
@@ -352,9 +353,9 @@ agentic systems require behavioral testing in addition to unit testing.
 
 ## 10. Conclusion
 
-This capstone demonstrates a working integration of perception (M1),
-content structuring (M2), language understanding (M3), generative AI
-(M4), and agentic decision-making (M5) into a single practical system —
+This capstone demonstrates a working integration of content structuring
+(M2), language understanding (M3), generative AI (M4), and agentic
+decision-making (M5), with a separate perception component (M1) —
 directly extending the tool-whitelisting and Plan→Act→Observe→Reflect
 patterns established earlier in the module's Lab 5.3. The system
 succeeds on the majority of realistic tasks and, more importantly, fails

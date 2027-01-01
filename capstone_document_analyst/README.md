@@ -20,7 +20,7 @@ Dokumen (.txt)
 └──────────┬───────────┘
            ▼
 ┌─────────────────────┐
-│ M4: RAG Generation   │  Groq LLM (llama-3.1-8b-instant)
+│ M4: RAG Generation   │  Groq LLM (openai/gpt-oss-20b)
 │ (agent.py)           │  summarize_document, compare_documents
 └──────────┬───────────┘
            ▼
@@ -42,8 +42,8 @@ Dokumen (.txt)
 
 | Modul | Komponen | File | Bukti kerja |
 |---|---|---|---|
-| M1 | CNN transfer learning | `document_classifier.py` | ResNet18 frozen backbone + trainable head, val_acc 50%→100% dalam 5 epoch, test 6/6 benar |
-| M2 | Deteksi/segmentasi konten | `retrieval.py::load_documents` | Chunking dokumen jadi blok teks (analog ke layout/region detection) |
+| M1 | CNN transfer learning | `document_classifier.py` | ResNet18 frozen backbone + trainable head, val_acc 50%→100% dalam 5 epoch, test 6/6 benar. Semua gambar buatan sendiri (sintetis), belum diuji di dokumen asli |
+| M2 | Pemecahan konten | `retrieval.py::load_documents` | Dokumen dipecah per paragraf. Ini hanya analogi: modul 2 membahas deteksi objek di gambar, dan di sini tidak ada model deteksi |
 | M3 | Transformer/language understanding | `retrieval.py::build_index, search` | Sentence-transformers MiniLM, embedding + cosine similarity search — terbukti relevan (query AgentFlow → top-3 hasil semua dari paper AgentFlow, similarity 0.70-0.73) |
 | M4 | Generative AI | `agent.py::_plain_llm_call` | RAG: konteks di-retrieve lalu di-generate jadi jawaban natural via Groq LLM |
 | M5 | Agentic loop | `agent.py::run_agent` | Plan→Act→Observe→Reflect, whitelist 4 tool, robust terhadap rate-limit (exponential backoff) dan JSON parsing yang berantakan |
@@ -51,9 +51,9 @@ Dokumen (.txt)
 ## Cara Menjalankan
 
 ```bash
-cd "/Users/alvin/Documents/modul 5"
+# dari folder utama repo
 source venv/bin/activate
-export GROQ_API_KEY=your_key_here
+export GROQ_API_KEY=key_kamu
 
 # Test M1 (CNN classifier) secara terpisah
 cd capstone_document_analyst
@@ -61,6 +61,9 @@ python document_classifier.py
 
 # Test M3 (semantic retrieval) secara terpisah
 python retrieval.py
+
+# Ablasi M3 (tidak butuh API key)
+python ablation.py
 
 # Jalankan sistem penuh (M2+M3+M4+M5 terintegrasi)
 python agent.py
@@ -106,6 +109,11 @@ langsung prinsip **"throttle di titik pusat, bukan di tiap call site"**
 
 ## Hasil Test End-to-End (4 task)
 
+> Hasil ini didapat dengan `llama-3.1-8b-instant`, yang sudah dihentikan Groq.
+> Kode sekarang memakai `openai/gpt-oss-20b` (bisa diganti lewat `GROQ_MODEL`)
+> dan mengenali nama singkat seperti "paper1". Keempat task **belum diulang**
+> dengan versi baru ini.
+
 | # | Task | Hasil |
 |---|---|---|
 | 1 | "What documents are available?" | ✅ Berhasil — jawaban final benar |
@@ -123,13 +131,12 @@ pada dokumen yang salah. Ini contoh nyata dari materi Section 12 modul
 penting: sistem **tidak** menghasilkan jawaban salah yang meyakinkan
 (reward hacking terselubung) — sistem justru gagal transparan
 (`max_steps reached`), yang jauh lebih aman daripada gagal diam-diam.
-Mitigasi yang bisa dicoba: model lebih besar (llama-3.1-70b), atau
-menambah contoh few-shot di system prompt untuk task perbandingan.
+Mitigasi yang sudah ditambahkan: nama singkat dicocokkan ke file yang awalnya
+sama. Yang masih bisa dicoba: model lebih besar, atau menambah contoh few-shot di system prompt untuk task perbandingan.
 
-## Ablation Study (untuk laporan Capstone, Section "Experiments")
+## Ablasi M3
 
-Coba jalankan agent tanpa komponen M3 (retrieval) — ganti `search_documents`
-agar mengembalikan seluruh isi semua dokumen tanpa filtering semantik.
-Bandingkan: (a) akurasi jawaban, (b) jumlah token yang dikirim ke LLM
-(biaya), (c) apakah LLM tetap bisa membedakan dokumen mana yang relevan
-tanpa bantuan ranking similarity.
+`ablation.py` membandingkan pencarian semantik, pencocokan kata kunci, dan
+pengiriman semua dokumen utuh pada 9 pertanyaan. Ukurannya: dokumen teratas
+benar atau tidak, persentase potongan yang relevan, dan panjang konteks yang
+dikirim ke LLM. Hasil tersimpan di `ablation_results.json`.

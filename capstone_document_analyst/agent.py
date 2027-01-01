@@ -13,10 +13,12 @@ import urllib.request
 from retrieval import build_index, search, load_documents
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+# llama-3.1-8b-instant, the model used for the reported results, was retired by Groq.
+MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
 _last_call_time = 0.0
 
 
-def _groq_chat(messages, model="llama-3.1-8b-instant", max_retries=6, min_interval=2.0):
+def _groq_chat(messages, model=MODEL, max_retries=6, min_interval=2.0):
     """Calls Groq's chat completions API with a minimum spacing between
     requests plus exponential backoff on 429 (rate limit) responses -- a
     concrete guardrail against the 'runaway API cost / rate limiting'
@@ -27,11 +29,13 @@ def _groq_chat(messages, model="llama-3.1-8b-instant", max_retries=6, min_interv
     is protected uniformly, since a single agent step can trigger a tool
     that itself makes another LLM call."""
     global _last_call_time
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise SystemExit("GROQ_API_KEY belum diisi. Jalankan: export GROQ_API_KEY=key_kamu")
     elapsed = time.time() - _last_call_time
     if elapsed < min_interval:
         time.sleep(min_interval - elapsed)
 
-    api_key = os.environ.get("GROQ_API_KEY")
     payload = json.dumps({
         "model": model,
         "messages": messages,
@@ -48,7 +52,7 @@ def _groq_chat(messages, model="llama-3.1-8b-instant", max_retries=6, min_interv
     )
     for attempt in range(max_retries):
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 content = json.loads(resp.read())["choices"][0]["message"]["content"]
             _last_call_time = time.time()
             return content
@@ -61,7 +65,7 @@ def _groq_chat(messages, model="llama-3.1-8b-instant", max_retries=6, min_interv
             raise
 
 
-def _plain_llm_call(prompt, model="llama-3.1-8b-instant"):
+def _plain_llm_call(prompt, model=MODEL):
     """Generic free-form LLM call (no tool-calling system prompt) for
     summarization/comparison, where we want natural language output."""
     return _groq_chat([{"role": "user", "content": prompt}], model=model)
@@ -80,7 +84,18 @@ def _search_documents(query, top_k=3):
     ])
 
 
+def _resolve(name):
+    """Map an informal name such as 'paper1' to its file when exactly one file matches."""
+    names = sorted({c["doc"] for c in _CHUNKS})
+    if name in names:
+        return name
+    stem = str(name).lower().removesuffix(".txt")
+    matches = [n for n in names if stem and n.lower().startswith(stem)]
+    return matches[0] if len(matches) == 1 else name
+
+
 def _summarize_document(doc_name):
+    doc_name = _resolve(doc_name)
     docs = load_documents()
     full_text = "\n".join(c["text"] for c in docs if c["doc"] == doc_name)
     if not full_text:
@@ -90,6 +105,7 @@ def _summarize_document(doc_name):
 
 
 def _compare_documents(doc_a, doc_b):
+    doc_a, doc_b = _resolve(doc_a), _resolve(doc_b)
     docs = load_documents()
     text_a = "\n".join(c["text"] for c in docs if c["doc"] == doc_a)[:1200]
     text_b = "\n".join(c["text"] for c in docs if c["doc"] == doc_b)[:1200]
