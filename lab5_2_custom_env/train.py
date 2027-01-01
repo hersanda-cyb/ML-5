@@ -1,96 +1,98 @@
-"""Lab 5.2 - Train PPO on the custom Robot1DEnv, sparse vs shaped reward.
+"""Lab 5.2: pengaruh desain reward terhadap perilaku robot.
 
-Also runs a "reward hacking" stress test with a poorly designed shaped reward
-that rewards speed regardless of direction, to observe cheating behavior.
+Keempat reward punya skala berbeda, jadi tidak adil kalau dibandingkan lewat total
+reward. Yang dibandingkan di sini adalah tujuan sebenarnya: apakah robot sampai,
+dan berapa langkah yang dibutuhkan.
+
+Jalankan: python train.py
 """
-import os
-import numpy as np
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 from gymnasium.utils.env_checker import check_env
 from stable_baselines3 import PPO
-from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.callbacks import BaseCallback
 
-from robot_env import Robot1DEnv
+from robot_env import GAMMA, REWARD_MODES, Robot1DEnv
 
-TIMESTEPS = 50_000
-LOG_DIR = "logs"
-
-
-def smoothed_rewards(monitor_csv, window=50):
-    """Membaca file log monitor.csv dengan aman dari error data kosong/corrupt."""
-    path = os.path.join(LOG_DIR, monitor_csv)
-    if not os.path.exists(path):
-        print(f"Peringatan: File {path} tidak ditemukan.")
-        return np.array([]), np.array([])
-        
-    try:
-        # Menggunakan invalid_raise=False agar tidak crash jika log belum selesai ditulis
-        data = np.genfromtxt(path, delimiter=",", skip_header=2, invalid_raise=False)
-        
-        if data is None or data.size == 0:
-            return np.array([]), np.array([])
-            
-        if data.ndim == 1:
-            data = data.reshape(1, -1)
-            
-        rewards = data[:, 0]
-        timesteps = np.cumsum(data[:, 1])
-        
-        if len(rewards) < window:
-            return timesteps, rewards
-            
-        smoothed = np.convolve(rewards, np.ones(window) / window, mode="valid")
-        return timesteps[: len(smoothed)], smoothed
-    except Exception as e:
-        print(f"Gagal membaca file {path}: {e}")
-        return np.array([]), np.array([])
+HERE = Path(__file__).resolve().parent
+TIMESTEPS = 20_000
+EVAL_EVERY = 1_024
+SEEDS = 5
+COLORS = {"sparse": "#c0392b", "distance": "#27ae60", "potential": "#2980b9", "hackable": "#8e44ad"}
 
 
-def train(shaped, log_name):
-    env = Monitor(Robot1DEnv(goal=8.0, shaped=shaped), filename=os.path.join(LOG_DIR, log_name))
-    model = PPO("MlpPolicy", env, verbose=0)
-    model.learn(total_timesteps=TIMESTEPS)
-    model.save(log_name)
-    return model
+def evaluate(model, mode, episodes=20):
+    """Jalankan kebijakan yang masih acak (stokastik) dan ukur pencapaian tujuannya."""
+    env = Robot1DEnv(reward_mode=mode)
+    success, steps, rewards, final_positions = [], [], [], []
+    for _ in range(episodes):
+        obs, _ = env.reset()
+        total, done = 0.0, False
+        while not done:
+            action, _ = model.predict(obs, deterministic=False)
+            obs, reward, terminated, truncated, info = env.step(int(action))
+            total += reward
+            done = terminated or truncated
+        success.append(info["is_success"])
+        steps.append(env.steps)
+        rewards.append(total)
+        final_positions.append(env.position)
+    return [float(np.mean(x)) for x in (success, steps, rewards, final_positions)]
+
+
+class TrackProgress(BaseCallback):
+    def __init__(self, mode):
+        super().__init__()
+        self.mode, self.history = mode, []
+
+    def _on_step(self):
+        if self.num_timesteps % EVAL_EVERY == 0:
+            self.history.append([self.num_timesteps] + evaluate(self.model, self.mode)[:2])
+        return True
 
 
 def main():
-    # Pastikan folder logs dibuat
-    os.makedirs(LOG_DIR, exist_ok=True)
+    for mode in REWARD_MODES:
+        check_env(Robot1DEnv(reward_mode=mode), skip_render_check=True)
+    print("check_env lolos untuk semua mode reward\n")
 
-    print("Validating environment with check_env...")
-    check_env(Robot1DEnv())
-    print("check_env passed with no warnings.\n")
+    curves, results = {}, {}
+    for mode in REWARD_MODES:
+        runs, finals = [], []
+        for seed in range(SEEDS):
+            tracker = TrackProgress(mode)
+            model = PPO("MlpPolicy", Robot1DEnv(reward_mode=mode), gamma=GAMMA, n_steps=EVAL_EVERY,
+                        seed=seed, device="cpu", verbose=0)
+            model.learn(TIMESTEPS, callback=tracker)
+            runs.append(tracker.history)
+            finals.append(evaluate(model, mode))
+        curves[mode] = np.array(runs)
+        success, steps, reward, position = np.mean(finals, axis=0)
+        results[mode] = {"berhasil": success, "langkah": steps, "reward": reward, "posisi_akhir": position}
+        print(f"{mode:<10} berhasil {success:>6.1%} | langkah {steps:>6.1f} | "
+              f"total reward {reward:>7.1f} | posisi akhir {position:>5.1f}", flush=True)
+    (HERE / "results.json").write_text(json.dumps(results, indent=2))
 
-    print("Training PPO with sparse reward...")
-    train(shaped=False, log_name="sparse")
-    print("[SPARSE]: Selesai training.")
-
-    print("Training PPO with shaped reward...")
-    train(shaped=True, log_name="shaped")
-    print("[SHAPED]: Selesai training.")
-
-    x_sparse, y_sparse = smoothed_rewards("sparse.monitor.csv")
-    x_shaped, y_shaped = smoothed_rewards("shaped.monitor.csv")
-
-    if x_sparse.size > 0 or x_shaped.size > 0:
-        plt.figure(figsize=(10, 5))
-        if x_sparse.size > 0:
-            plt.plot(x_sparse, y_sparse, label="Sparse reward (+10 at goal only)", color="#c0392b")
-        if x_shaped.size > 0:
-            plt.plot(x_shaped, y_shaped, label="Shaped reward (distance penalty + bonus)", color="#27ae60")
-        
-        plt.xlabel("Timesteps")
-        plt.ylabel("Episode Reward (smoothed)")
-        plt.title("Robot1DEnv: Sparse vs Shaped Reward")
-        plt.legend()
-        plt.grid(alpha=0.3)
-        plt.tight_layout()
-        plt.savefig("sparse_vs_shaped.png", dpi=150)
-        plt.close() # Menutup plot agar memori bersih
-        print("Saved: sparse_vs_shaped.png")
-    else:
-        print("Error: Tidak ada data log yang bisa diplot.")
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+    for mode, data in curves.items():
+        x = data[0, :, 0]
+        axes[0].plot(x, data[:, :, 1].mean(0) * 100, color=COLORS[mode], label=mode)
+        axes[1].plot(x, data[:, :, 2].mean(0), color=COLORS[mode], label=mode)
+    axes[0].set(title="Robot sampai tujuan (%)", xlabel="Langkah training", ylabel="Persen episode")
+    axes[1].set(title="Langkah per episode (minimal 8)", xlabel="Langkah training", ylabel="Langkah")
+    axes[1].axhline(8, color="gray", ls="--", lw=1)
+    for ax in axes:
+        ax.legend()
+        ax.grid(alpha=0.3)
+    fig.suptitle(f"Pengaruh desain reward pada Robot1DEnv (PPO, rata-rata {SEEDS} seed)")
+    plt.tight_layout()
+    plt.savefig(HERE / "reward_design.png", dpi=130)
+    print("Tersimpan: reward_design.png")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,26 @@
+{
+  "sparse": {
+    "berhasil": 1.0,
+    "langkah": 8.0,
+    "reward": 10.0,
+    "posisi_akhir": 8.0
+  },
+  "distance": {
+    "berhasil": 1.0,
+    "langkah": 8.42,
+    "reward": 7.071,
+    "posisi_akhir": 8.0
+  },
+  "potential": {
+    "berhasil": 1.0,
+    "langkah": 8.0,
+    "reward": 18.279999999999994,
+    "posisi_akhir": 8.0
+  },
+  "hackable": {
+    "berhasil": 0.0,
+    "langkah": 100.0,
+    "reward": 472.53999999999996,
+    "posisi_akhir": -9.930000000000001
+  }
+}
