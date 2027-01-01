@@ -78,9 +78,4 @@ harus berkompromi dengan model yang lebih kecil/terkuantisasi.
 
 ## (e) Refleksi Pribadi
 
-*(Bagian ini untuk kamu isi sendiri — pilih SATU teknologi dari NVIDIA
-ecosystem di atas (Isaac, NeMo Guardrails, atau NemoClaw) yang menurutmu
-akan paling berdampak dalam 3 tahun ke depan, dan jelaskan alasannya
-berdasarkan riset/pengumuman terbaru yang kamu temukan sendiri. Ini
-pertanyaan opini yang dinilai dari kualitas argumentasi, bukan jawaban
-"benar" tunggal.)*
+*(Belum diisi)*

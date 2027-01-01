@@ -73,11 +73,4 @@ pengaruh aksi acak saat diuji.
 
 ## 6. Refleksi — Pilihan Algoritma untuk Robotic Manipulation
 
-*(Bagian ini opini teknis yang bisa kamu kembangkan sendiri berdasarkan data
-di atas. Panduan: robotic manipulation biasanya punya action space kontinu
-[posisi sendi, torsi] — DQN otomatis tereliminasi karena hanya mendukung
-aksi diskrit. Pilihan realistis ada di antara PPO (stabil, general-purpose,
-tapi kurang sample-efficient) vs SAC (sample-efficient, cocok kontrol
-kontinu, tapi butuh tuning entropy coefficient lebih hati-hati). Faktor
-penentu: berapa mahal satu interaksi nyata dengan robot fisik? Kalau sangat
-mahal, sample efficiency SAC jadi prioritas.)*
+*(Belum diisi)*

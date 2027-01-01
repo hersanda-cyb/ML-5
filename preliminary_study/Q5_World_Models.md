@@ -59,13 +59,4 @@ tiap environment butuh tuning hyperparameter terpisah.
 
 ## (e) Big Picture — Refleksi
 
-*(Bagian ini untuk kamu isi sendiri. Panduan berpikir: World models sering
-disebut "missing piece" untuk robotika general-purpose. Pertimbangkan:
-apakah sebuah world model yang "sempurna" harus memodelkan fisika secara
-eksak, atau cukup memodelkan konsekuensi yang relevan secara statistik?
-Keterbatasan yang jelas dari sistem seperti Genie/DreamerV3 saat ini:
-horizon prediksi terbatas — akurasi model menurun drastis untuk prediksi
-jangka sangat panjang; generalisasi ke domain sangat berbeda dari data
-training masih terbatas; dan belum ada world model yang menangkap fisika
-kontak/deformasi objek kompleks dengan akurat. Tulis pendapatmu sendiri
-berdasarkan poin-poin ini.)*
+*(Belum diisi)*

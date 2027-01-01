@@ -81,13 +81,7 @@ terlanjur mengambil aksi berisiko di dunia nyata.
 
 ## (d) Refleksi — Aplikasi Near-Term RL + Agentic AI
 
-*(Bagian ini untuk kamu isi sendiri, 1-2 paragraf. Panduan: pikirkan
-kombinasi konkret — misal agent LLM yang merencanakan task tingkat tinggi
-lalu mendelegasikan eksekusi presisi ke kebijakan RL terlatih [seperti
-SayCan/RT-2 yang dibahas di modul], diterapkan ke domain yang kamu minati
-sendiri (robotika rumah tangga, asisten riset otomatis, automasi
-industri, dst). Sebutkan SATU barrier spesifik — teknis, etis, atau
-praktis — yang menurutmu paling mungkin memperlambat adopsinya.)*
+*(Belum diisi)*
 
 ---
 

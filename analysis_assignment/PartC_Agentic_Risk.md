@@ -39,9 +39,4 @@ Dua eksperimen di Lab 5.3 memberi bukti langsung untuk analisis risiko ini:
 
 ## 4. Red Line Pribadi
 
-*(Bagian ini untuk kamu isi sendiri berdasarkan pengalaman menjalankan
-`agent.py` tadi. Panduan pertanyaan: setelah melihat sendiri agent bisa
-"terjebak" 8 langkah mencoba cara alternatif menghapus file, apakah itu
-membuatmu lebih atau kurang percaya pada sandboxing whitelist? Kategori
-aksi apa yang menurutmu TIDAK BOLEH pernah diberi akses ke agent otonom
-di mesinmu sendiri, walau dengan sandbox sekalipun?)*
+*(Belum diisi)*
