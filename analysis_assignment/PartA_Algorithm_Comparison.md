@@ -73,4 +73,12 @@ pengaruh aksi acak saat diuji.
 
 ## 6. Refleksi — Pilihan Algoritma untuk Robotic Manipulation
 
-*(Belum diisi)*
+Untuk lengan robot aku pilih **PPO**, karena stabil dan bisa dilatih dulu di
+simulator. Di eksperimen ini PPO juga yang paling konsisten: 500 di semua seed.
+DQN tidak cocok karena hanya mendukung aksi diskrit, sedangkan sendi robot butuh
+aksi kontinu.
+
+Kelemahannya, PPO boros data. Di simulator itu tidak terlalu masalah karena
+percobaannya murah. Kalau harus belajar langsung di robot asli, SAC lebih masuk
+akal karena lebih hemat data. Hasil CartPole juga belum tentu sama di lengan
+robot, jadi tetap perlu diuji.
