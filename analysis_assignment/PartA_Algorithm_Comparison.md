@@ -1,77 +1,75 @@
 # Part A: Deep RL Algorithm Comparison
 
-*Berdasarkan hasil eksperimen nyata dari `lab5_1_classic_control/train.py`.*
+*Berdasarkan `lab5_1_classic_control/train.py`. Angka lengkap ada di
+`lab5_1_classic_control/results.json`.*
 
 ## 1-2. Learning Curves & Analisis
 
-Hasil evaluasi 10 episode setelah training 50,000 timesteps di CartPole-v1:
+CartPole-v1, 50.000 langkah training, diulang dengan **5 seed**. Tiap model
+dievaluasi 20 episode dengan aksi deterministik. Std dihitung antar seed.
 
-| Algoritma | Mean Reward | Std Dev |
-|---|---|---|
-| DQN | 377.9 | ±23.0 |
-| PPO | 500.0 | ±0.0 |
+| Algoritma | Rata-rata | Std | Terendah | Tertinggi |
+|---|---|---|---|---|
+| DQN | 132.5 | 72.7 | 32.4 | 239.7 |
+| PPO | **500.0** | 0.0 | 500.0 | 500.0 |
 
 Grafik: `lab5_1_classic_control/dqn_vs_ppo.png`
 
-**PPO konvergen lebih cepat dan lebih stabil** dalam eksperimen ini — mencapai
-reward maksimum sempurna (500, batas atas CartPole-v1) dengan variance nol
-di seluruh 10 episode evaluasi. DQN mencapai performa lebih rendah (377.9)
-dengan variance yang jauh lebih tinggi (±23.0), menandakan kebijakan yang
-belum sepenuhnya konvergen dalam budget 50K timesteps yang sama.
+PPO mencapai skor maksimum (500) di semua seed. DQN jauh lebih rendah dan
+hasilnya sangat bergantung pada seed: yang terbaik tujuh kali lipat yang
+terburuk. Karena itu satu kali training tidak cukup untuk menilai DQN. Versi
+awal laporan ini memakai satu seed saja dan mencatat DQN 377.9.
 
-## 3. Kenapa Ini Terjadi — Analisis Algoritmik
+Catatan: DQN dan PPO dipakai dengan pengaturan di `train.py`, tanpa pencarian
+hyperparameter. Hasil ini berlaku untuk pengaturan dan anggaran langkah
+tersebut, bukan bukti bahwa DQN tidak bisa menyelesaikan CartPole.
 
-- **On-policy (PPO) vs off-policy (DQN)**: PPO mengumpulkan dan langsung
-  memakai data dari kebijakan saat ini, dievaluasi dengan clipped surrogate
-  objective yang menjaga update tetap dalam "trust region" — training jadi
-  konsisten stabil. DQN off-policy bergantung pada replay buffer yang berisi
-  campuran pengalaman dari kebijakan lama dan baru; efektif untuk sample
-  efficiency, tapi lebih rentan terhadap estimasi Q-value yang bias/noisy
-  terutama di awal training.
-- **Mekanisme replay buffer**: DQN butuh replay buffer terisi cukup sebelum
-  training efektif dimulai — ini "waktu pemanasan" yang mengurangi jumlah
-  langkah efektif untuk belajar dibanding budget total 50K timesteps.
-- **Clipped objective**: PPO secara eksplisit mencegah update kebijakan yang
-  terlalu drastis dalam satu langkah — inilah kenapa hasil PPO jauh lebih
-  konsisten (variance nol) dibanding DQN yang tidak punya mekanisme serupa.
+## 3. Kenapa Ini Terjadi: Analisis Algoritmik
+
+Berikut penjelasan dari teori yang cocok dengan hasil di atas. Eksperimen ini
+tidak menguji tiap penyebab secara terpisah.
+
+- **On-policy vs off-policy**: PPO belajar dari data kebijakan saat ini. DQN
+  belajar dari replay buffer berisi campuran pengalaman lama dan baru.
+  Gabungan off-policy, bootstrapping, dan jaringan saraf dikenal bisa membuat
+  training tidak stabil.
+- **Waktu pemanasan**: DQN perlu mengisi replay buffer dan menurunkan epsilon
+  dulu. Di grafik, kurvanya nyaris datar sampai sekitar 24.000 langkah.
+- **Clipped objective**: PPO membatasi seberapa jauh kebijakan berubah di tiap
+  update, sehingga kenaikannya lebih mulus.
 
 ## 4. Eksperimen Gamma (γ = 0.9 vs γ = 0.99)
 
+| γ (PPO) | Rata-rata | Std | Terendah | Tertinggi |
+|---|---|---|---|---|
+| 0.99 | **500.0** | 0.0 | 500.0 | 500.0 |
+| 0.90 | 290.0 | 113.3 | 183.1 | 466.9 |
+
 Grafik: `lab5_1_classic_control/gamma_ablation.png`
 
-γ = 0.9 membuat agent lebih "short-sighted" — reward 10 langkah ke depan
-sudah didiskon signifikan (0.9^10 ≈ 0.35 dari nilai aslinya), sehingga agent
-kurang termotivasi menjaga pole tetap seimbang untuk horizon panjang. γ =
-0.99 mempertahankan hampir seluruh nilai reward jangka panjang (0.99^10 ≈
-0.90), mendorong strategi yang benar-benar mengoptimalkan durasi episode
-penuh — perilaku yang secara langsung selaras dengan tujuan CartPole
-(bertahan selumbung mungkin).
+Seed terbaik γ = 0.9 (466.9) masih di bawah seed terburuk γ = 0.99 (500), jadi
+perbedaannya jelas. Dengan γ = 0.9, reward 10 langkah ke depan tinggal 35%
+nilainya (0.9^10), dan jangkauan efektifnya sekitar 1/(1-γ) = 10 langkah.
+Dengan γ = 0.99 nilainya masih 90% dan jangkauannya sekitar 100 langkah. Agent
+dengan γ kecil kurang menghargai kesalahan yang akibatnya baru terasa nanti,
+misalnya kereta yang pelan-pelan bergeser ke tepi.
 
-## 5. Eksperimen Eksplorasi (ε_end = 0.01 vs 0.1)
+## 5. Eksperimen Eksplorasi (ε_end = 0.01 vs 0.10)
 
-*Dijalankan lewat `lab5_1_classic_control/epsilon_ablation.py`.*
-
-| ε_end | Mean Reward | Std Dev |
-|---|---|---|
-| 0.01 (hampir selalu greedy) | 344.5 | ±94.0 |
-| 0.10 (eksplorasi lebih permanen) | 500.0 | ±0.0 |
+| ε_end (DQN) | Rata-rata | Std | Terendah | Tertinggi |
+|---|---|---|---|---|
+| 0.01 | 121.3 | 89.4 | 31.9 | 251.4 |
+| 0.10 | 181.4 | 84.0 | 77.8 | 270.5 |
 
 Grafik: `lab5_1_classic_control/epsilon_ablation.png`
 
-**Hasil ini berlawanan dengan intuisi naif** ("greedy = optimal karena
-selalu pilih aksi terbaik yang diketahui"). Justru ε_end=0.1 — yang tetap
-mempertahankan 10% aksi acak bahkan setelah training selesai — menghasilkan
-performa sempurna dan konsisten, sementara ε_end=0.01 menghasilkan performa
-lebih rendah **dan** variance jauh lebih tinggi (±94.0).
+Rata-rata ε_end = 0.10 lebih tinggi, tetapi selisihnya (60) lebih kecil dari
+sebaran antar seed (84 sampai 89). **Eksperimen ini belum bisa menyimpulkan
+mana yang lebih baik.** Perlu lebih banyak seed atau training lebih lama.
 
-**Penjelasan**: Q-value estimation di DQN tidak pernah sempurna akurat.
-Kalau ε terlalu kecil, agent terlalu cepat "mengunci" pada kebijakan yang
-tampak terbaik berdasarkan estimasi Q-value yang mungkin masih bias/belum
-matang — sehingga rentan terjebak di kebijakan sub-optimal tanpa cukup
-kesempatan mengoreksi diri lewat eksplorasi lanjutan. ε_end lebih tinggi
-memberi "jaring pengaman" berkelanjutan yang mencegah overfitting dini pada
-estimasi Q-value yang belum sepenuhnya konvergen, dengan konsekuensi variance
-performa yang justru lebih rendah dalam kasus ini.
+Epsilon hanya berlaku saat training. Saat evaluasi aksinya deterministik, jadi
+yang dibandingkan adalah pengaruh eksplorasi terhadap kualitas belajar, bukan
+pengaruh aksi acak saat diuji.
 
 ## 6. Refleksi — Pilihan Algoritma untuk Robotic Manipulation
 
