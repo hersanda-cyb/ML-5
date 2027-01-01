@@ -51,6 +51,12 @@ Balasan berisi `summary_result` dan `status`. Teks bernada negatif mendapat stat
 
 Untuk alur kedua, klik **Execute workflow** di editor dan lihat hasil node **Gabungkan hasil**.
 
+## Refleksi
+
+- **Kelebihan**: alurnya kelihatan, jadi gampang dipahami dan diubah tanpa banyak kode.
+- **Kekurangan**: ribet kalau logikanya rumit, karena satu perubahan kecil bisa berarti mengatur banyak node.
+- **Kapan pindah ke Python**: saat butuh tes otomatis dan kontrol penuh, misalnya untuk pengaman seperti di Lab 5.3.
+
 ## Status pengujian
 
 Kedua alur sudah dijalankan di n8n 2.10 memakai server tiruan pengganti Groq: pengiriman teks, percabangan sentimen, dan perulangan lima teks berjalan benar. Kualitas ringkasan dari model Groq asli belum diuji dengan versi workflow ini.
